@@ -1,11 +1,12 @@
-#!/bin/bash
+#!/bin/sh
+# Must be POSIX sh: the busybox rootfs has no /bin/bash
 
-if [[ -z "$1" || -z "$2" ]]; then
+if [ -z "$1" ] || [ -z "$2" ]; then
     echo "ERROR: One of the arguments not specified"
     exit 1
 fi
 
-if [[ ! -d "$1" ]]; then
+if [ ! -d "$1" ]; then
     echo "ERROR: Not a valid working directory"
     exit 1
 fi
