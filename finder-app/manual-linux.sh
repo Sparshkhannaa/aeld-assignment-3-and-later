@@ -77,8 +77,8 @@ cp -L ${SYSROOT}/lib/ld-linux-aarch64.so.1 ${OUTDIR}/rootfs/lib/
 cp -L ${SYSROOT}/lib64/libm.so.6 ${OUTDIR}/rootfs/lib64/
 cp -L ${SYSROOT}/lib64/libresolv.so.2 ${OUTDIR}/rootfs/lib64/
 cp -L ${SYSROOT}/lib64/libc.so.6 ${OUTDIR}/rootfs/lib64/
-sudo mknod -m 666 ${OUTDIR}/rootfs/dev/null c 1 3
-sudo mknod -m 600 ${OUTDIR}/rootfs/dev/console c 5 1
+# Device nodes (/dev/null, /dev/console) are added to the initramfs below
+# using the kernel's gen_init_cpio tool, so no mknod/root access is needed.
 cd ${FINDER_APP_DIR}
 make clean
 make CROSS_COMPILE=${CROSS_COMPILE}
@@ -90,6 +90,19 @@ mkdir -p ${OUTDIR}/rootfs/home/conf
 cp ${FINDER_APP_DIR}/conf/username.txt ${OUTDIR}/rootfs/home/conf/
 cp ${FINDER_APP_DIR}/conf/assignment.txt ${OUTDIR}/rootfs/home/conf/
 cd ${OUTDIR}/rootfs
-sudo chown -R root:root *
+# --owner root:root makes every file root-owned inside the archive,
+# so a chown on the staging directory is not needed.
 find . | cpio -H newc -ov --owner root:root > ${OUTDIR}/initramfs.cpio
+
+# Append the device nodes as a second cpio archive (the kernel unpacks
+# concatenated archives). gen_init_cpio writes them without needing root,
+# which is required in CI containers where mknod is not permitted.
+gcc -o ${OUTDIR}/gen_init_cpio ${OUTDIR}/linux-stable/usr/gen_init_cpio.c
+cat > ${OUTDIR}/devnodes.list << EOF
+dir /dev 0755 0 0
+nod /dev/null 0666 0 0 c 1 3
+nod /dev/console 0600 0 0 c 5 1
+EOF
+${OUTDIR}/gen_init_cpio ${OUTDIR}/devnodes.list >> ${OUTDIR}/initramfs.cpio
+
 gzip -f ${OUTDIR}/initramfs.cpio
